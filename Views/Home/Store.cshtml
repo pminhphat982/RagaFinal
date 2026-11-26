@@ -1,0 +1,354 @@
+﻿@model IEnumerable<ManageProductDto>
+
+@{
+    ViewData["Title"] = "Store";
+    // Các ngưỡng giá (đơn vị VND)
+    decimal th100 = 100000M;
+    decimal th200 = 200000M;
+}
+
+<style>
+  :root{
+    --store-max-width:1200px;
+    --card-bg: linear-gradient(180deg,#1e1e1f,#141416);
+    --thumb-height:220px;
+    --thumb-height-sm:160px;
+    --accent: #43bf73;
+    --muted: #bdbdbd;
+    --text: #ffffff;
+  }
+
+  .store-container {
+    max-width: var(--store-max-width);
+    margin: 24px auto;
+    padding: 24px 16px;
+  }
+
+  .store-controls { display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin-bottom:20px; }
+  .store-controls .form-control { background:#1f2326; border:1px solid #333; color:var(--text); padding:10px; border-radius:6px; }
+
+  .filter-buttons { display:flex; gap:8px; }
+  .filter-btn { padding:8px 12px; border-radius:6px; background:transparent; color:var(--text); border:1px solid rgba(255,255,255,0.05); cursor:pointer; transition: all 0.2s ease; }
+  .filter-btn:hover { border-color: rgba(255,255,255,0.15); }
+  .filter-btn.active { background:var(--accent); color:#000; border-color:var(--accent); box-shadow: 0 4px 12px rgba(67,191,115,0.3); }
+
+  .section-title { font-size:1.5rem; color:var(--text); margin-bottom:20px; font-weight:700; margin-top:50px; }
+
+  /* Enhanced horizontal scroll container with gradient overlay */
+  .section-grid {
+    display: flex;
+    gap: 18px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 12px 0 20px 0;
+    scroll-behavior: smooth;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(67,191,115,0.7) rgba(255,255,255,0.01);
+  }
+
+  .section-grid::-webkit-scrollbar {
+    height: 8px;
+  }
+
+  .section-grid::-webkit-scrollbar-track {
+    background: linear-gradient(90deg, rgba(255,255,255,0.01), rgba(67,191,115,0.05), rgba(255,255,255,0.01));
+    border-radius: 4px;
+    margin: 0 20px;
+  }
+
+  .section-grid::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, rgba(67,191,115,0.5), rgba(67,191,115,0.8));
+    border-radius: 4px;
+    box-shadow: 0 0 10px rgba(67,191,115,0.3);
+  }
+
+  .section-grid::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(180deg, rgba(67,191,115,0.75), rgba(67,191,115,0.95));
+    box-shadow: 0 0 15px rgba(67,191,115,0.5);
+  }
+
+  /* Product card: fixed width for scroll */
+  .product-card {
+    background: var(--card-bg);
+    border-radius:10px;
+    overflow:hidden;
+    box-shadow: 0 8px 18px rgba(0,0,0,0.45);
+    display:flex;
+    flex-direction:column;
+    transition: transform .16s ease, box-shadow .16s ease;
+    min-height: 360px;
+    flex: 0 0 240px;
+    scroll-snap-align: start;
+  }
+  .product-card:hover { transform: translateY(-6px); box-shadow: 0 14px 30px rgba(0,0,0,0.6); }
+
+  .product-thumb { width:100%; height:var(--thumb-height); background:#000; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  .product-thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+
+  .product-body { padding:14px; display:flex; flex-direction:column; gap:8px; flex:1; }
+  .product-title { font-weight:700; color:var(--text); font-size:1.02rem; line-height:1.15; }
+  .product-desc { color:var(--muted); font-size:0.9rem; flex:1; overflow:hidden; max-height:3.6em; text-overflow:ellipsis; }
+  .product-price { color:var(--accent); font-weight:800; }
+
+  .product-actions { display:flex; gap:8px; margin-top:8px; }
+  .product-actions .btn { padding:8px 10px; border-radius:6px; font-weight:600; transition: all 0.2s ease; }
+  .btn-secondary { background:transparent; border:1px solid rgba(255,255,255,0.06); color:var(--text); }
+  .btn-secondary:hover { border-color: rgba(67,191,115,0.4); color: var(--accent); }
+  .btn-primary { background:var(--accent); color:#000; border:none; }
+  .btn-primary:hover { filter: brightness(1.1); transform: scale(1.02); }
+
+  .no-products { color:var(--muted); padding:24px; text-align:center; }
+
+  /* Enhanced Scroll wrapper for nav buttons */
+  .section-scroll-wrapper {
+    position: relative;
+    margin-bottom: 40px;
+    padding: 0 60px;
+  }
+
+  /* Enhanced scroll nav buttons */
+  .scroll-nav-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    background: linear-gradient(135deg, rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0.6));
+    border: 3px solid rgba(67,191,115,0.4);
+    color: white;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    font-weight: bold;
+    font-size: 20px;
+    box-shadow: 0 6px 16px rgba(67,191,115,0.25);
+  }
+
+  .scroll-nav-btn:hover {
+    background: linear-gradient(135deg, rgba(67,191,115,0.95), rgba(67,191,115,0.8));
+    box-shadow: 0 10px 24px rgba(67,191,115,0.4);
+    transform: translateY(-50%) scale(1.15);
+    border-color: rgba(67,191,115,0.7);
+  }
+
+  .scroll-nav-btn:active {
+    transform: translateY(-50%) scale(0.95);
+    box-shadow: 0 4px 12px rgba(67,191,115,0.3);
+  }
+
+  .scroll-nav-btn.prev {
+    left: 0;
+  }
+
+  .scroll-nav-btn.next {
+    right: 0;
+  }
+
+  /* Tooltip for nav buttons */
+  .scroll-nav-btn::before {
+    content: attr(data-tooltip);
+    position: absolute;
+    background: rgba(0,0,0,0.9);
+    color: var(--accent);
+    padding: 6px 10px;
+    border-radius: 4px;
+    font-size: 12px;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%) translateY(-8px);
+    font-weight: normal;
+  }
+
+  .scroll-nav-btn:hover::before {
+    opacity: 1;
+  }
+
+ 
+</style>
+
+<div class="store-container">
+  <div class="store-controls">
+    <div style="flex:1; min-width:220px;">
+      <input id="store-search" class="form-control" placeholder="Tìm kiếm sản phẩm..." oninput="applyFilters()" />
+    </div>
+
+    <div class="filter-buttons" role="tablist" aria-label="Price filters">
+      <button class="filter-btn active" data-range="all" onclick="setRange('all')">Tất cả</button>
+      <button class="filter-btn" data-range="lt100" onclick="setRange('lt100')">Dưới 100.000</button>
+      <button class="filter-btn" data-range="lt200" onclick="setRange('lt200')">Dưới 200.000</button>
+      <button class="filter-btn" data-range="gt200" onclick="setRange('gt200')">Trên 200.000</button>
+    </div>
+  </div>
+
+  <!-- Section: under 100k -->
+  <div id="section-lt100" class="price-section">
+    <div class="section-title">Sản phẩm dưới 100.000 VND</div>
+    <div class="section-scroll-wrapper">
+      <div class="section-grid" id="grid-lt100">
+        @{
+            var list = Model.Where(p => p.Price < th100).ToList();
+            foreach (var product in list)
+            {
+                <div class="product-card" data-name="@product.Name.ToLower()" data-price="@product.Price">
+                    <div class="product-thumb">
+                        <img src="@(string.IsNullOrEmpty(product.ImageUrl) ? Url.Content("~/images/no-image.png") : Url.Content(product.ImageUrl))" alt="@product.Name" />
+                    </div>
+                    <div class="product-body">
+                        <div class="product-title">@product.Name</div>
+                        <div class="product-desc">@product.ShortDescription</div>
+                        <div class="product-price">@product.Price.ToString("N0") VND</div>
+                        <div class="product-actions">
+                            <a asp-controller="ManageProduct" asp-action="ProductDetail" asp-route-id="@product.ProductId" class="btn btn-secondary">Xem</a>
+                            <button class="btn btn-primary" onclick="addToCart('@product.ProductId')">Thêm</button>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+      </div>
+      <button class="scroll-nav-btn prev" onclick="scrollSection('grid-lt100', 'left')" data-tooltip="Trước">❮</button>
+      <button class="scroll-nav-btn next" onclick="scrollSection('grid-lt100', 'right')" data-tooltip="Tiếp">❯</button>
+    </div>
+  </div>
+
+  <!-- Section: 100k - 200k -->
+  <div id="section-lt200" class="price-section">
+    <div class="section-title">Sản phẩm từ 100.000 đến 200.000 VND</div>
+    <div class="section-scroll-wrapper">
+      <div class="section-grid" id="grid-lt200">
+        @{
+            var list200 = Model.Where(p => p.Price >= th100 && p.Price <= th200).ToList();
+            foreach (var product in list200)
+            {
+                <div class="product-card" data-name="@product.Name.ToLower()" data-price="@product.Price">
+                    <div class="product-thumb">
+                        <img src="@(string.IsNullOrEmpty(product.ImageUrl) ? Url.Content("~/images/no-image.png") : Url.Content(product.ImageUrl))" alt="@product.Name" />
+                    </div>
+                    <div class="product-body">
+                        <div class="product-title">@product.Name</div>
+                        <div class="product-desc">@product.ShortDescription</div>
+                        <div class="product-price">@product.Price.ToString("N0") VND</div>
+                        <div class="product-actions">
+                            <a asp-controller="ManageProduct" asp-action="ProductDetail" asp-route-id="@product.ProductId" class="btn btn-secondary">Xem</a>
+                            <button class="btn btn-primary" onclick="addToCart('@product.ProductId')">Thêm</button>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+      </div>
+      <button class="scroll-nav-btn prev" onclick="scrollSection('grid-lt200', 'left')" data-tooltip="Trước">❮</button>
+      <button class="scroll-nav-btn next" onclick="scrollSection('grid-lt200', 'right')" data-tooltip="Tiếp">❯</button>
+    </div>
+  </div>
+
+  <!-- Section: over 200k -->
+  <div id="section-gt200" class="price-section">
+    <div class="section-title">Sản phẩm trên 200.000 VND</div>
+    <div class="section-scroll-wrapper">
+      <div class="section-grid" id="grid-gt200">
+        @{
+            var listGt = Model.Where(p => p.Price > th200).ToList();
+            foreach (var product in listGt)
+            {
+                <div class="product-card" data-name="@product.Name.ToLower()" data-price="@product.Price">
+                    <div class="product-thumb">
+                        <img src="@(string.IsNullOrEmpty(product.ImageUrl) ? Url.Content("~/images/no-image.png") : Url.Content(product.ImageUrl))" alt="@product.Name" />
+                    </div>
+                    <div class="product-body">
+                        <div class="product-title">@product.Name</div>
+                        <div class="product-desc">@product.ShortDescription</div>
+                        <div class="product-price">@product.Price.ToString("N0") VND</div>
+                        <div class="product-actions">
+                            <a asp-controller="ManageProduct" asp-action="ProductDetail" asp-route-id="@product.ProductId" class="btn btn-secondary">Xem</a>
+                            <button class="btn btn-primary" onclick="addToCart('@product.ProductId')">Thêm</button>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+      </div>
+      <button class="scroll-nav-btn prev" onclick="scrollSection('grid-gt200', 'left')" data-tooltip="Trước">❮</button>
+      <button class="scroll-nav-btn next" onclick="scrollSection('grid-gt200', 'right')" data-tooltip="Tiếp">❯</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* Scroll navigation */
+  function scrollSection(gridId, direction) {
+    const container = document.getElementById(gridId);
+    const scrollAmount = 280; // card width (240px) + gap (18px) + margin
+    if (direction === 'left') {
+      container.scrollBy({ left: -scrollAmount, behavior: 'smooth' });
+    } else {
+      container.scrollBy({ left: scrollAmount, behavior: 'smooth' });
+    }
+  }
+
+  // activeRange: 'all'|'lt100'|'lt200'|'gt200'
+  let activeRange = 'all';
+  function setRange(range) {
+    activeRange = range;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    document.querySelector('.filter-btn[data-range="'+range+'"]').classList.add('active');
+
+    document.getElementById('section-lt100').style.display = (range === 'all' || range === 'lt100') ? '' : 'none';
+    document.getElementById('section-lt200').style.display = (range === 'all' || range === 'lt200') ? '' : 'none';
+    document.getElementById('section-gt200').style.display = (range === 'all' || range === 'gt200') ? '' : 'none';
+
+    applyFilters();
+  }
+
+  function applyFilters() {
+    const q = document.getElementById('store-search').value.trim().toLowerCase();
+    document.querySelectorAll('.product-card').forEach(card => {
+      const name = card.getAttribute('data-name') || '';
+      const matchesSearch = name.includes(q);
+      card.style.display = matchesSearch ? '' : 'none';
+    });
+  }
+
+  function addToCart(productId) {
+    fetch('@Url.Action("AddToCart", "Cart")', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value || '' },
+      body: new URLSearchParams({ id: productId })
+    }).then(r => {
+      if (r.ok) {
+        const n = document.getElementById('notification') || createNotification();
+        n.style.display = 'block';
+        setTimeout(()=> n.style.display = 'none', 2500);
+      } else {
+        alert('Lỗi khi thêm vào giỏ hàng.');
+      }
+    }).catch(()=> alert('Lỗi khi thêm vào giỏ hàng.'));
+  }
+
+  function createNotification() {
+    let div = document.getElementById('notification');
+    if (!div) {
+      div = document.createElement('div');
+      div.id = 'notification';
+      div.className = 'alert alert-success';
+      div.style.cssText = 'display:none; position:fixed; top:10px; right:10px; z-index:1000;';
+      div.textContent = 'Sản phẩm đã được thêm vào giỏ hàng.';
+      document.body.appendChild(div);
+    }
+    return div;
+  }
+
+  document.addEventListener('DOMContentLoaded', ()=> {
+    setRange('all');
+    applyFilters();
+  });
+</script>
